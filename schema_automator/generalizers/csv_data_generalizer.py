@@ -119,6 +119,9 @@ class CsvDataGeneralizer(Generalizer):
     infer_enum_from_integers: bool = False
     """If true, treat low-cardinality integer columns as enum candidates"""
 
+    infer_boolean_from_binary: bool = False
+    """If true, infer boolean for columns containing exactly the values 0 and 1."""
+
     def infer_linkages(self, files: List[str], **kwargs) -> List[ForeignKey]:
         """
         Heuristic procedure for determining which tables are linked to others via implicit foreign keys
@@ -344,7 +347,7 @@ class CsvDataGeneralizer(Generalizer):
         # slots is a dict{dict}
         for sn, s in slots.items():
             vals = slot_values[sn]
-            s['range'] = infer_range(s, vals, types)
+            s['range'] = infer_range(s, vals, types, infer_boolean_from_binary=self.infer_boolean_from_binary)
         for sn, s in new_slots.items():
             if sn not in slots:
                 slots[sn] = s
@@ -464,7 +467,7 @@ class CsvDataGeneralizer(Generalizer):
                 del s['range']
                 logging.info(f"Slot {sn} has mixed types: {mixed}")
             else:
-                s['range'] = infer_range(s, vals, types)
+                s['range'] = infer_range(s, vals, types, infer_boolean_from_binary=self.infer_boolean_from_binary)
                 logging.info(f"Slot {sn} has range {s['range']}")
             if self.infer_optional and sn in slot_has_nulls and not s.get('identifier'):
                 s['required'] = False
@@ -624,7 +627,7 @@ def isinteger(value):
         return False
 
 def isboolean(value):
-    return isinstance(value, str) and value.casefold() in ('true', 'false')
+    return isinstance(value, bool) or (isinstance(value, str) and value.strip().casefold() in ('true', 'false'))
 
 
 def is_measurement(value):
@@ -664,7 +667,7 @@ def is_all_measurement(values):
         return False
 
 
-def infer_range(slot: dict, vals: set, types: dict, coerce=True) -> str:
+def infer_range(slot: dict, vals: set, types: dict, coerce=True, infer_boolean_from_binary=False) -> str:
     """
     Infers the range of a slot based on the values
 
@@ -680,7 +683,9 @@ def infer_range(slot: dict, vals: set, types: dict, coerce=True) -> str:
         return 'string'
     if all(str(v).startswith('$ref:') for v in nn_vals):
         return nn_vals[0].replace('$ref:', '')
-    if all(isinstance(v, bool) for v in nn_vals):
+    if all(isinstance(v, bool) for v in nn_vals) or (coerce and all(isboolean(v) for v in nn_vals)):
+        return 'boolean'
+    if coerce and infer_boolean_from_binary and {str(v).strip() for v in nn_vals} == {'0', '1'}:
         return 'boolean'
     if all(isinstance(v, int) for v in nn_vals):
         return 'integer'
@@ -689,8 +694,6 @@ def infer_range(slot: dict, vals: set, types: dict, coerce=True) -> str:
     if coerce:
         if all(isinteger(v) for v in nn_vals):
             return 'integer'
-        if all(isboolean(v) for v in nn_vals):
-            return 'boolean'
         if all(isfloat(v) for v in nn_vals):
             return 'float'
         parsed_datetimes = [is_date_or_datetime(v) for v in nn_vals]
@@ -716,7 +719,7 @@ def infer_range(slot: dict, vals: set, types: dict, coerce=True) -> str:
 
 
 def _classify_value(v) -> str:
-    if isinstance(v, bool) or isboolean(v):
+    if isboolean(v):
         return 'boolean'
     if isinstance(v, int) or isinteger(v):
         return 'integer'

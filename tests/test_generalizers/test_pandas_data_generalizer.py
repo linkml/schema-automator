@@ -18,6 +18,7 @@ class TestPandasDataGeneralizer(unittest.TestCase):
         ie = PandasDataGeneralizer()
         expected = [
             ([5, 10, 20], 'integer'),
+            ([True, False, True], 'boolean'),
             (["a", "b", "c"], 'string'),
             (pd.to_datetime(["2010", "2011", "2012"]), 'datetime'),
             ([5.5, 10, 20], 'float')

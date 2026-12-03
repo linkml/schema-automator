@@ -15,6 +15,7 @@ from schema_automator.generalizers.generalizer import DEFAULT_CLASS_NAME
 
 DATA_TYPE_MAP = {
     pa.Int: 'integer',
+    pa.Bool: 'boolean',
     pa.Float: 'float',
     pa.String: 'string',
     pa.DateTime: 'datetime',
