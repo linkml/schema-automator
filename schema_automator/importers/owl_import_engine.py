@@ -280,6 +280,8 @@ class OwlImportEngine(ImportEngine):
                         literal = val.v
                         if isinstance(literal, StringLiteralWithLanguage):
                             literal = literal.literal
+                            if not literal:
+                                continue
                         val = str(literal)
                     elif isinstance(val, IRI):
                         val = val.v
