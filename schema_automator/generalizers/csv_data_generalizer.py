@@ -624,7 +624,7 @@ def isinteger(value):
         return False
 
 def isboolean(value):
-    return value in ['true', 'false']
+    return isinstance(value, str) and value.casefold() in ('true', 'false')
 
 
 def is_measurement(value):
@@ -680,6 +680,8 @@ def infer_range(slot: dict, vals: set, types: dict, coerce=True) -> str:
         return 'string'
     if all(str(v).startswith('$ref:') for v in nn_vals):
         return nn_vals[0].replace('$ref:', '')
+    if all(isinstance(v, bool) for v in nn_vals):
+        return 'boolean'
     if all(isinstance(v, int) for v in nn_vals):
         return 'integer'
     if all(isinstance(v, float) for v in nn_vals):
