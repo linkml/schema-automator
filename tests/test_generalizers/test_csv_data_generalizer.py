@@ -4,7 +4,10 @@
 
 import unittest
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import yaml
+from linkml_runtime import SchemaView
 from linkml_runtime.linkml_model import SchemaDefinition
 
 from schema_automator.generalizers.csv_data_generalizer import CsvDataGeneralizer, infer_range
@@ -40,6 +43,45 @@ class TestCsvDataGeneralizer(unittest.TestCase):
         s = YAMLGenerator(BOOKS_OUTSCHEMA).serialize()
         with open(BOOKS_OUTSCHEMA_ENHANCED, 'w') as stream:
             stream.write(s)
+
+    def test_shared_tsv_column_preserves_inferred_ranges(self):
+        data = {
+            'left': [('A', 'active'), ('B', 'retired'), ('A', 'active'), ('B', 'retired')],
+            'right': [('C', 'active'), ('C', 'retired'), ('C', 'active')],
+            'free_text': [('dog', 'active'), ('cat', 'retired'), ('bird', 'active')],
+            'numbers': [('12', 'active'), ('34', 'retired'), ('56', 'active')],
+        }
+        with TemporaryDirectory() as directory:
+            paths = {}
+            for table, rows in data.items():
+                path = Path(directory) / f'{table}.tsv'
+                body = ''.join(f'{table}{i}\t{kind}\t{status}\n'
+                               for i, (kind, status) in enumerate(rows))
+                path.write_text('id\tkind\tstatus\n' + body)
+                paths[table] = str(path)
+
+            generalizer = CsvDataGeneralizer(enum_threshold=0.6)
+            groups = [('left', 'right', 'free_text', 'numbers'), ('left', 'free_text')]
+            for tables in groups:
+                for order in (tables, tables[::-1]):
+                    with self.subTest(order=order):
+                        schema = generalizer.convert_multiple([paths[table] for table in order])
+                        sv = SchemaView(schema)
+                        ranges = {table: sv.induced_slot('kind', table).range for table in order}
+                        self.assertEqual('string', ranges['free_text'])
+                        self.assertEqual(
+                            {'A', 'B'}, set(schema.enums[ranges['left']].permissible_values)
+                        )
+                        if 'right' in order:
+                            self.assertEqual('integer', ranges['numbers'])
+                            self.assertNotEqual(ranges['left'], ranges['right'])
+                            self.assertEqual(
+                                {'C'}, set(schema.enums[ranges['right']].permissible_values)
+                            )
+                        self.assertEqual(
+                            {'status_enum'},
+                            {sv.induced_slot('status', table).range for table in order},
+                        )
 
     def test_create_edge_slots(self):
         """
