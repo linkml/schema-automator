@@ -353,6 +353,16 @@ class CsvDataGeneralizer(Generalizer):
         }
         return schema
 
+    @staticmethod
+    def _array_items(values, depth=1):
+        if not values:
+            yield depth, None
+        for value in values:
+            if isinstance(value, list):
+                yield from CsvDataGeneralizer._array_items(value, depth + 1)
+            else:
+                yield depth, value
+
     def convert_dicts(self,
                       rr: List[Dict],
                       schema_name: str = 'example',
@@ -377,6 +387,8 @@ class CsvDataGeneralizer(Generalizer):
 
         slot_values: Dict[str, List[Any]] = defaultdict(list)
         """all values for each slot"""
+
+        slot_dimensions: Dict[str, Set[int]] = defaultdict(set)
 
         slot_has_nulls: Set[str] = set()
         """slots that have at least one null or empty value"""
@@ -426,6 +438,12 @@ class CsvDataGeneralizer(Generalizer):
                 if v == "":
                     slot_has_nulls.add(k)
                 if v is not None and v != "" and not str(v).startswith('$ref:'):
+                    if isinstance(v, list) and any(isinstance(item, list) for item in v):
+                        items = list(self._array_items(v))
+                        slot_dimensions[k].update(depth for depth, _ in items)
+                        vs = [item for _, item in items]
+                    elif vs:
+                        slot_dimensions[k].add(1 if isinstance(v, list) else 0)
                     slots[k]['examples'] = [{'value': v}]
                     try:
                         slot_distinct_values[k].update(vs)
@@ -443,7 +461,13 @@ class CsvDataGeneralizer(Generalizer):
         unique_keys = []
         for sn, s in slots.items():
             col_number += 1
-            is_unique = len(set(slot_values[sn])) == len(slot_values[sn])
+            dimensions = slot_dimensions[sn]
+            if dimensions and max(dimensions) > 1:
+                if len(dimensions) != 1:
+                    raise ValueError(f"Cannot infer a consistent array depth for column {sn!r}.")
+                s['array'] = {'exact_number_dimensions': max(dimensions)}
+                s.pop('multivalued', None)
+            is_unique = 'array' not in s and len(set(slot_values[sn])) == len(slot_values[sn])
             is_pk = is_unique and col_number == 1
             if self.source_schema and sn in self.source_schema.slots and self.source_schema.slots[sn].identifier:
                 is_pk = True

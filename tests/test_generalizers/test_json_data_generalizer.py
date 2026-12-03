@@ -22,6 +22,13 @@ OUTSCHEMA_GOLD = os.path.join(OUTPUT_DIR, 'neon-in-gold-inf.yaml')
 class TestJsonDataGeneralizer(unittest.TestCase):
     """Tests ability to generalize from JSON instance data to a LinkML schema """
 
+    def test_nested_arrays(self):
+        data = {'date-parts': [[2011, 9, 29]]}
+        schema = JsonDataGeneralizer().convert(data)
+        slot = schema.slots['date-parts']
+        self.assertEqual('integer', slot.range)
+        self.assertEqual(2, slot.array.exact_number_dimensions)
+
     def test_from_json(self):
         """Test inference of a schema from JSON instance data (small example)."""
         ie = JsonDataGeneralizer()
