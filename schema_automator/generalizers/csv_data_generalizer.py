@@ -427,7 +427,13 @@ class CsvDataGeneralizer(Generalizer):
                     slot_has_nulls.add(k)
                 if v is not None and v != "" and not str(v).startswith('$ref:'):
                     slots[k]['examples'] = [{'value': v}]
-                    slot_distinct_values[k].update(vs)
+                    try:
+                        slot_distinct_values[k].update(vs)
+                    except TypeError as err:
+                        raise ValueError(
+                            f"Cannot infer a range for column {k!r} containing nested "
+                            "collections; expected scalar values or a flat list."
+                        ) from err
                     slot_values[k] += vs
                 if len(vs) > 1:
                     slots[k]['multivalued'] = True
