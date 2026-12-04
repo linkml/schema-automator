@@ -80,6 +80,25 @@ def test_string_pattern(js_obj, expected):
     assert expected == slot.pattern
 
 
+@pytest.mark.parametrize('use_attributes', [False, True])
+def test_string_ranges(use_attributes):
+    schema = JsonSchemaImportEngine(use_attributes=use_attributes).loads({
+        'title': 'Organization',
+        'properties': {
+            'name': {'type': 'string'},
+            'synonyms': {'type': 'array', 'items': {'type': 'string'}},
+            'kind': {'type': 'string', 'enum': ['domestic', 'foreign']},
+            'ontology': {'type': 'string', 'graph_restriction': {'ontologies': ['test']}},
+        },
+    })
+    slots = schema.classes['Organization'].attributes if use_attributes else schema.slots
+    assert slots['name'].range == 'string'
+    assert slots['synonyms'].range == 'string'
+    assert slots['synonyms'].multivalued
+    assert set(schema.enums[slots['kind'].range].permissible_values) == {'domestic', 'foreign'}
+    assert schema.enums[slots['ontology'].range].reachable_from.source_ontology == 'test'
+
+
 class TestJsonSchemaImporter(unittest.TestCase):
     """JSONSchema """
 
