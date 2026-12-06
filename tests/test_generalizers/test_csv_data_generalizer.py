@@ -27,6 +27,19 @@ EXPECTED_SLOTS = ['id', 'book_category', 'name', 'price', 'inStock',
 class TestCsvDataGeneralizer(unittest.TestCase):
     """TSV import """
 
+    def test_nested_arrays(self):
+        schema = CsvDataGeneralizer().convert_dicts([
+            {'date parts': [[2011, 9, 29]]},
+            {'date parts': [[2000], [2001, 2]], 'labels': ['first', 'second']},
+        ])
+        dates = schema.slots['date parts']
+        self.assertEqual('integer', dates.range)
+        self.assertEqual(2, dates.array.exact_number_dimensions)
+        self.assertFalse(dates.identifier)
+        self.assertTrue(schema.slots['labels'].multivalued)
+        with self.assertRaisesRegex(ValueError, "consistent array depth"):
+            CsvDataGeneralizer().convert_dicts([{'dates': [[2011], 2012]}])
+
     def test_tsv(self):
         """Test that TSVs can be imported to LinkML."""
         ie = CsvDataGeneralizer()
