@@ -74,6 +74,7 @@ snakecase_header_option = click.option('--snakecase-header/--no-snakecase-header
 infer_foreign_keys_option = click.option('--infer-foreign-keys/--no-infer-foreign-keys', default=False, help='infer ranges/foreign keys')
 infer_optional_option = click.option('--infer-optional/--no-infer-optional', default=False, help='mark slots as not required when columns have null or empty values (ignored in pandera mode)')
 infer_mixed_types_option = click.option('--infer-mixed-types/--no-infer-mixed-types', default=False, help='use any_of to represent columns with mixed types')
+infer_boolean_from_binary_option = click.option('--infer-boolean-from-binary', is_flag=True, help='in CSV inference, treat columns with exactly 0 and 1 as boolean')
 infer_enum_from_integers_option = click.option('--infer-enum-from-integers/--no-infer-enum-from-integers', default=False, help='treat low-cardinality integer columns as enum candidates')
 enum_columns_option = click.option('--enum-columns', '-E', multiple=True, help='column(s) that is forced to be an enum')
 enum_mask_columns_option = click.option('--enum-mask-columns', multiple=True, help='column(s) that are excluded from being enums')
@@ -127,6 +128,7 @@ def main(verbose: int, quiet: bool):
 @infer_optional_option
 @infer_mixed_types_option
 @infer_enum_from_integers_option
+@infer_boolean_from_binary_option
 @click.option('--data-dictionary-row-count',
               type=click.INT,
               help='rows that provide metadata about columns')
@@ -178,6 +180,7 @@ def generalize_tsv(tsvfile, output, class_name, schema_name, pandera: bool, anno
 @infer_optional_option
 @infer_mixed_types_option
 @infer_enum_from_integers_option
+@infer_boolean_from_binary_option
 @click.option('--data-dictionary',
               type=click.Path(exists=True, dir_okay=False),
               multiple=True,
@@ -219,6 +222,7 @@ def generalize_tsvs(tsvfiles, output, schema_name, data_dictionary, **kwargs):
 @infer_optional_option
 @infer_mixed_types_option
 @infer_enum_from_integers_option
+@infer_boolean_from_binary_option
 @click.option('--class-name', '-c', default=DEFAULT_CLASS_NAME, help='Core class name in schema')
 @click.option('--pandera/--no-pandera', default=False, help='set to use panderas as inference engine')
 @click.option('--data-output', help='Path to file of downloaded data')

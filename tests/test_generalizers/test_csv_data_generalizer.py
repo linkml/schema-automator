@@ -4,6 +4,8 @@
 
 import unittest
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import yaml
 from linkml_runtime.linkml_model import SchemaDefinition
 
@@ -75,6 +77,24 @@ class TestCsvDataGeneralizer(unittest.TestCase):
         ]
         for values, expected in cases:
             self.assertEqual(infer_range({}, values, {}), expected, f"Failed on {values}")
+
+    def test_boolean_coercion(self):
+        self.assertEqual(infer_range({}, [True, False], {}, coerce=False), 'boolean')
+        self.assertEqual(infer_range({}, [True, ' fAlSe '], {}), 'boolean')
+        self.assertEqual(infer_range({}, [True, 'false'], {}, coerce=False), 'string')
+        self.assertEqual(infer_range({}, [0, 1], {}, infer_boolean_from_binary=True), 'boolean')
+        self.assertEqual(infer_range({}, [0, 1], {}, coerce=False, infer_boolean_from_binary=True), 'integer')
+
+    def test_boolean_tsv_columns(self):
+        with TemporaryDirectory() as directory:
+            tsv = Path(directory) / 'values.tsv'
+            tsv.write_text('id\tactive\tconsent\tcount\nA\tTRUE\t0\t1\nB\tFalse\t1\t2\n')
+            default = CsvDataGeneralizer().convert(str(tsv)).slots
+            opted_in = CsvDataGeneralizer(infer_boolean_from_binary=True).convert(str(tsv)).slots
+        self.assertEqual(default['active'].range, 'boolean')
+        self.assertEqual(default['consent'].range, 'integer')
+        self.assertEqual(opted_in['consent'].range, 'boolean')
+        self.assertEqual(opted_in['count'].range, 'integer')
 
     def test_metadata_rows(self):
         """
