@@ -4,6 +4,8 @@
 
 import unittest
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import yaml
 from schema_automator.importers.owl_import_engine import OwlImportEngine
 from linkml.generators.yamlgen import YAMLGenerator
@@ -27,6 +29,26 @@ class TestOwlImporter(unittest.TestCase):
         s = YAMLGenerator(OUTSCHEMA).serialize()
         with open(OUTSCHEMA_ENHANCED, 'w') as stream:
             stream.write(s)
+
+    def test_annotation_literal_text(self):
+        ontology = """
+Prefix(ex:=<https://example.org/test#>)
+Ontology(<https://example.org/test>
+Declaration(Class(ex:Activity))
+AnnotationAssertion(rdfs:comment ex:Activity "email me@later"@en)
+AnnotationAssertion(rdfs:comment ex:Activity ""@en)
+AnnotationAssertion(rdfs:comment ex:Activity "plain@en")
+AnnotationAssertion(rdfs:comment ex:Activity "7"^^xsd:integer)
+)
+"""
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "annotations.ofn"
+            path.write_text(ontology)
+            schema = OwlImportEngine().convert(str(path), name="test")
+        self.assertEqual(
+            ["email me@later", "plain@en", "7^^xsd:integer"],
+            schema.classes["Activity"].comments,
+        )
 
     def test_anon_individuals(self):
         """

@@ -277,7 +277,12 @@ class OwlImportEngine(ImportEngine):
                         logging.info(f'Ignoring anonymous individuals: {sub} {strp} {val}')
                         continue
                     elif isinstance(val, Literal):
-                        val = str(val.v)
+                        literal = val.v
+                        if isinstance(literal, StringLiteralWithLanguage):
+                            literal = literal.literal
+                            if not literal:
+                                continue
+                        val = str(literal)
                     elif isinstance(val, IRI):
                         val = val.v
                     else:
