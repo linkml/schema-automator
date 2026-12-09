@@ -266,6 +266,7 @@ class CsvDataGeneralizer(Generalizer):
             if s is not None:
                 schemas.append(s)
                 logging.info(f'Classes={list(s.classes.keys())}')
+        self._separate_conflicting_ranges(schemas)
         sv = SchemaView(schemas[0])
         for s in schemas[1:]:
             sv.merge_schema(s)
@@ -273,6 +274,53 @@ class CsvDataGeneralizer(Generalizer):
         #s = merge_schemas(yamlobjs)
         self.inject_foreign_keys(sv, fks)
         return sv.schema
+
+    @staticmethod
+    def _separate_conflicting_ranges(schemas: List[SchemaDefinition]) -> None:
+        enum_sources = defaultdict(list)
+        slot_sources = defaultdict(list)
+        used_names = set()
+        for schema in schemas:
+            used_names.update(schema.enums)
+            used_names.update(schema.slots)
+            used_names.update(schema.classes)
+            used_names.update(schema.types)
+            for name in schema.enums:
+                enum_sources[name].append(schema)
+            for name in schema.slots:
+                slot_sources[name].append(schema)
+        for name, sources in enum_sources.items():
+            first = sources[0].enums[name]
+            if all(schema.enums[name] == first for schema in sources[1:]):
+                continue
+            for schema in sources:
+                cls, = schema.classes.values()
+                candidate = f'{cls.name}_{name}'
+                unique_name = candidate
+                suffix = 2
+                while unique_name in used_names:
+                    unique_name = f'{candidate}_{suffix}'
+                    suffix += 1
+                used_names.add(unique_name)
+                enum = schema.enums.pop(name)
+                enum.name = unique_name
+                schema.enums[unique_name] = enum
+                for slot in schema.slots.values():
+                    if slot.range == name:
+                        slot.range = unique_name
+
+        for name, sources in slot_sources.items():
+            ranges = {schema.slots[name].range for schema in sources}
+            if len(ranges) <= 1 or not any(schema.slots[name].range in schema.enums for schema in sources):
+                continue
+            for schema in sources:
+                cls, = schema.classes.values()
+                slot = schema.slots[name]
+                usage = cls.slot_usage.setdefault(name, SlotDefinition(name))
+                usage.range = slot.range
+                usage.any_of = slot.any_of
+                slot.range = None
+                slot.any_of = []
 
     def convert(self, file: str, **kwargs) -> SchemaDefinition:
         """
