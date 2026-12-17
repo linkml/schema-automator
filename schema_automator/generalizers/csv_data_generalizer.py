@@ -415,7 +415,9 @@ class CsvDataGeneralizer(Generalizer):
                 if isinstance(v, str):
                     v = v.strip()
                 if isinstance(v, list):
-                    vs = v
+                    # LinkML has no list of lists: values nested at any depth count
+                    # as values of this multivalued slot.
+                    vs = flatten_list(v)
                 elif isinstance(v, str):
                     vs = v.split('|')
                 else:
@@ -607,6 +609,27 @@ def capture_robot_some(s: str) -> str:
             return None
         else:
             return r
+
+
+def flatten_list(values: list) -> list:
+    """
+    Flatten nested lists into one list, keeping order
+
+    >>> flatten_list([[2011, 9, 29], [2012]])
+    [2011, 9, 29, 2012]
+    >>> flatten_list(["a", ["b", ["c"]]])
+    ['a', 'b', 'c']
+
+    :param values: a list that may contain lists
+    :return: a list with no list members
+    """
+    flat = []
+    for v in values:
+        if isinstance(v, list):
+            flat.extend(flatten_list(v))
+        else:
+            flat.append(v)
+    return flat
 
 
 def isfloat(value):
