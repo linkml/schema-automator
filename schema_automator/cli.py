@@ -34,6 +34,7 @@ from schema_automator.generalizers.rdf_data_generalizer import RdfDataGeneralize
 from schema_automator.importers.rdfs_import_engine import RdfsImportEngine
 from schema_automator.importers.shacl_import_engine import ShaclImportEngine
 from schema_automator.importers.sql_import_engine import SqlImportEngine
+from schema_automator.importers.typedb_import_engine import TypeDBImportEngine
 from schema_automator.importers.xsd_import_engine import XsdImportEngine
 from schema_automator.utils.schemautils import write_schema
 from schema_automator import __version__
@@ -285,6 +286,30 @@ def import_sql(db, output, **args):
     """
     ie = SqlImportEngine()
     schema = ie.convert(db, **args)
+    write_schema(schema, output)
+
+
+@main.command()
+@click.argument('input')
+@output_option
+@click.option('--schema-name', '-n', help='Schema name; defaults to the file stem or database name')
+@schema_id_option
+@click.option('--container-class', help='Add a tree_root class of this name with a slot per concrete class')
+def import_typedb(input, output, schema_name, schema_id, container_class):
+    """
+    Imports a TypeDB 3.x schema, from a TypeQL file or a live database
+
+    INPUT is a .tql file of define queries, or a TypeDB connection string naming a database,
+    as TypeDB Studio writes it: typedb://USER:PASSWORD@http://HOST:PORT/DATABASE, with
+    https:// instead for a server with TLS
+
+    See :ref:`importers` for more on the importers framework
+    """
+    ie = TypeDBImportEngine(container_class=container_class)
+    if input.startswith('typedb://'):
+        schema = ie.convert_database(input, name=schema_name, model_uri=schema_id)
+    else:
+        schema = ie.convert(input, name=schema_name, model_uri=schema_id)
     write_schema(schema, output)
 
 

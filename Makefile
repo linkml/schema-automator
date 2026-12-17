@@ -1,7 +1,7 @@
 RUN = uv run
 MODELS = cadsr frictionless
 
-.PHONY: all clean test all-docs sphinx-html check-dependencies
+.PHONY: all clean test all-docs sphinx-html check-dependencies sync-typedb-naming check-typedb-naming
 
 all: clean test
 
@@ -14,6 +14,13 @@ schema_automator/metamodels/%.py: schema_automator/metamodels/%.yaml
 
 check-dependencies:
 	$(RUN) deptry schema_automator --known-first-party schema_automator
+
+# Update the vendored copy of linkml's TypeDB naming rules (needs a linkml that ships them)
+sync-typedb-naming:
+	$(RUN) python scripts/sync_typedb_naming.py
+
+check-typedb-naming:
+	$(RUN) python scripts/sync_typedb_naming.py --check
 
 ########################
 #### Metamodel docs ####

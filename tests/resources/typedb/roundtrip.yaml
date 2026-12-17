@@ -1,0 +1,139 @@
+id: https://w3id.org/schema-automator/typedb-roundtrip
+name: typedb_roundtrip
+description: >-
+  Exercises each gen-typedb convention the TypeDB importer maps back: slot relations and their
+  sub-slots, range narrowing, mixin ranges, domain-played and domain-owned slots, reserved
+  labels, enums, and relationship classes with specialised roles.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://w3id.org/schema-automator/typedb-roundtrip/
+default_prefix: ex
+default_range: string
+imports:
+  - linkml:types
+
+types:
+  duration:
+    typeof: string
+    uri: xsd:duration
+
+enums:
+  StatusEnum:
+    permissible_values:
+      active:
+      retired:
+  StrictStatusEnum:
+    permissible_values:
+      active:
+
+slots:
+  id:
+    identifier: true
+  name:
+    description: A human-readable name
+  type:
+    description: Reserved in TypeQL, so gen-typedb writes type_attr
+  status:
+    range: StatusEnum
+  age:
+    range: integer
+    minimum_value: 0
+    maximum_value: 150
+  code:
+    pattern: "^[A-Z]{3}$"
+  aliases:
+    multivalued: true
+  measured_value:
+    range: float
+  minimum_measured_value:
+    is_a: measured_value
+  maximum_measured_value:
+    is_a: measured_value
+  lifetime:
+    range: duration
+  related_to:
+    range: Thing
+    multivalued: true
+    domain: Thing
+  knows:
+    is_a: related_to
+    range: Person
+  works_for:
+    is_a: related_to
+    range: Organization
+  located_in:
+    range: Place
+  part_of:
+    range: Thing
+    multivalued: true
+  member_of:
+    range: Agent
+    multivalued: true
+    required: true
+  subject:
+    range: Thing
+  object:
+    range: Thing
+  p_value:
+    range: float
+  adjusted_p_value:
+    is_a: p_value
+    domain: Association
+
+classes:
+  Thing:
+    abstract: true
+    slots:
+      - id
+      - name
+      - type
+  Agent:
+    mixin: true
+  Person:
+    is_a: Thing
+    mixins:
+      - Agent
+    slots:
+      - age
+      - aliases
+      - status
+      - located_in
+      - member_of
+  Employee:
+    is_a: Person
+    slot_usage:
+      status:
+        range: StrictStatusEnum
+      located_in:
+        range: City
+  Organization:
+    is_a: Thing
+    mixins:
+      - Agent
+    slots:
+      - code
+      - part_of
+  Place:
+    is_a: Thing
+    slots:
+      - lifetime
+  City:
+    is_a: Place
+  Measurement:
+    slots:
+      - measured_value
+      - minimum_measured_value
+      - maximum_measured_value
+  Association:
+    represents_relationship: true
+    slots:
+      - subject
+      - object
+      - p_value
+  Employment:
+    is_a: Association
+    slot_usage:
+      subject:
+        range: Person
+      object:
+        range: Organization

@@ -1,0 +1,74 @@
+define
+
+attribute id @abstract,
+ value string;
+attribute book-id,
+  sub id;
+attribute person-id,
+  sub id;
+attribute title @doc("The title as printed"),
+ value string;
+attribute isbn,
+ value string @regex("^[0-9-]{10,17}$");
+attribute page-count,
+ value integer @range(1..);
+attribute price,
+ value decimal;
+attribute genre,
+ value string @values("fiction", "non-fiction", "poetry");
+attribute published,
+ value date;
+attribute borrowed-at,
+ value datetime-tz;
+attribute loan-period,
+ value duration;
+attribute tag,
+ value string;
+attribute address,
+ value postal-address;
+entity item @abstract,
+  owns tag @card(0..10),
+  plays loan:item;
+entity book,
+  sub item,
+  owns book-id @key,
+  owns genre,
+  owns isbn @unique,
+  owns page-count,
+  owns price,
+  owns published,
+  owns title @card(1..1),
+  plays authorship:work;
+entity person,
+  owns address,
+  owns person-id @key,
+  plays authorship:author,
+  plays loan:borrower,
+  plays membership:member;
+entity library,
+  plays loan:lender,
+  plays membership:library;
+relation authorship,
+  relates author @card(1..),
+  relates work @card(1..1);
+relation loan,
+  relates borrower,
+  relates item,
+  relates lender,
+  owns borrowed-at,
+  owns loan-period;
+relation membership,
+  relates library,
+  relates member;
+relation premium-membership,
+  sub membership,
+  relates premium-member as member;
+struct postal-address:
+  city value string,
+  postcode value string?,
+  street value string,
+  ;
+fun books_by($author: person) -> { book }:
+  match
+    authorship (author: $author, work: $book);
+  return { $book };

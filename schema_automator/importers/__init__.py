@@ -9,6 +9,7 @@ from schema_automator.importers.dbml_import_engine import DbmlImportEngine
 from schema_automator.importers.rdfs_import_engine import RdfsImportEngine
 from schema_automator.importers.shacl_import_engine import ShaclImportEngine
 from schema_automator.importers.sql_import_engine import SqlImportEngine
+from schema_automator.importers.typedb_import_engine import TypeDBImportEngine
 
 __all__ = [
     'JsonSchemaImportEngine',
@@ -22,4 +23,5 @@ __all__ = [
     'RdfsImportEngine',
     'ShaclImportEngine',
     'SqlImportEngine',
+    'TypeDBImportEngine',
 ]

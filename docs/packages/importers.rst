@@ -128,6 +128,43 @@ For example, for the `RNA Central public database <https://rnacentral.org/help/p
 
     schemauto import-sql postgresql+psycopg2://reader:NWDMCE5xdipIjRrp@hh-pgsql-public.ebi.ac.uk:5432/pfmegrnargs
 
+Importing from TypeDB
+---------------------
+
+You can import a `TypeDB <https://typedb.com>`_ 3.x schema, either from a file of TypeQL
+``define`` queries or from a live database, given as a connection string in the form
+TypeDB Studio writes, with the database as its path:
+
+.. code-block::
+
+    schemauto import-typedb schema.tql -o schema.yaml
+    schemauto import-typedb typedb://admin:password@http://localhost:1729/my-db -o schema.yaml
+
+Reading a live database needs the TypeDB driver, ``pip install 'schema-automator[typedb]'``.
+
+Entities map to classes, attributes map to slots and value types map to ranges. A relation
+with two ``@card(1)`` roles, one named after the relation, maps to a class-ranged slot; its
+sub-relations narrowing the other role map to ``slot_usage``. Other relations map to classes
+with ``represents_relationship: true`` and one slot per role. ``@card``, ``@key``,
+``@unique``, ``@regex``, ``@range``, ``@values`` and ``@doc`` map to cardinality,
+``identifier``, ``unique_keys``, ``pattern``, ``minimum_value`` / ``maximum_value``, an enum
+and ``description``. A constraint that every owner of an attribute or role shares goes on
+the slot, and the rest go on each owner's ``slot_usage``. When several unrelated types play
+a role, its range maps to a mixin that those types include. Structs map to inlined classes.
+These are the inverse of LinkML's ``gen-typedb``, so ``gen-typedb`` run on an imported
+schema writes the TypeQL it was imported from.
+
+``--container-class`` adds a ``tree_root`` class with one slot per concrete class, which
+is the shape ``linkml-store`` exports a database in.
+
+Limitations
+^^^^^^^^^^^
+
+TypeDB functions (``fun``) have no LinkML equivalent and are skipped with a warning, as are
+``@distinct``, ``@cascade``, ``@independent`` and ``@subkey``. ``datetime-tz`` maps to
+``datetime``. A role specialised under a new name (``relates friend as related``) maps to
+a slot with ``is_a`` the role it specialises. ``@values`` with non-string values is skipped.
+
 Importing from caDSR
 --------------------
 
@@ -168,4 +205,7 @@ Packages for importing
     :members:
 
 .. autoclass:: CADSRImportEngine
+    :members:
+
+.. autoclass:: TypeDBImportEngine
     :members:
