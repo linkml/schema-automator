@@ -149,7 +149,7 @@ def test_value_types():
     assert sv.induced_slot("postcode", "postal-address").required is not True
 
 
-def test_relations_become_relationship_classes():
+def test_relations_map_to_relationship_classes():
     sv = import_text(LIBRARY_TQL.read_text())
     authorship = sv.get_class("authorship")
     assert authorship.represents_relationship
@@ -201,7 +201,7 @@ relation located_in_City sub located_in, relates Place_Thing as Thing @card(1..1
 """
 
 
-def test_slot_relations_become_slots():
+def test_slot_relations_map_to_slots():
     sv = import_text(GENERATED)
     assert sv.get_class("part_of") is None
     part_of = sv.induced_slot("part_of", "Thing")
@@ -209,7 +209,7 @@ def test_slot_relations_become_slots():
     assert "located_in" in sv.get_class("Place").slots
 
 
-def test_narrowing_becomes_slot_usage():
+def test_narrowing_maps_to_slot_usage():
     sv = import_text(GENERATED)
     assert sv.get_class("City").slot_usage["located_in"].range == "Place"
 
@@ -219,13 +219,8 @@ def test_reserved_labels_get_their_names_back():
     assert "type" in sv.get_class("Thing").slots
 
 
-def test_round_trip_mode_can_be_turned_off():
-    sv = import_text(GENERATED, round_trip=False)
-    assert sv.get_class("part_of").represents_relationship
-    assert "type_attr" in sv.all_slots()
-
-
-def test_round_trip_mode_is_off_for_hand_written_schemas():
+def test_open_card_beside_a_sub_attribute_maps_to_multivalued():
+    """TypeDB counts subtypes against the parent's card, so the parent takes many values."""
     sv = import_text(
         """define
 attribute name, value string;
@@ -271,8 +266,9 @@ def test_round_trip_recovers_the_source_shape():
     assert sv.get_class("Employee").slot_usage["located_in"].range == "City"
     assert sv.get_class("Agent").mixin and "Agent" in sv.get_class("Person").mixins
     assert sv.induced_slot("member_of", "Person").range == "Agent"
-    assert sv.get_slot("adjusted_p_value").domain == "Association"
-    assert not sv.induced_slot("measured_value", "Measurement").multivalued
+    # TypeDB counts sub-attributes against a parent's card, so these map to declared, multivalued slots.
+    assert "adjusted_p_value" in sv.get_class("Association").slots
+    assert sv.induced_slot("measured_value", "Measurement").multivalued
     assert "type" in sv.get_class("Thing").slots
 
 

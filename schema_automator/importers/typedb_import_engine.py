@@ -129,7 +129,6 @@ class _Mapper:
     """Builds the LinkML elements for one parsed TypeQL schema."""
 
     tq: TypeQLSchema
-    round_trip: Optional[bool] = None
     slot_relations: dict[str, _SlotRelation] = field(default_factory=dict)
     narrowings: dict[str, _Narrowing] = field(default_factory=dict)
     relationship_classes: list[str] = field(default_factory=list)
@@ -144,7 +143,7 @@ class _Mapper:
     role_slot_names: dict[tuple[str, str], str] = field(default_factory=dict)
     usages: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     domain_players: dict[str, list[tuple[str, dict[str, Any]]]] = field(default_factory=dict)
-    attr_owns: list[tuple[str, str, dict[str, Any], Optional[tuple[int, Optional[int]]]]] = field(default_factory=list)
+    attr_owns: list[tuple[str, str, dict[str, Any]]] = field(default_factory=list)
 
     # ------------------------------------------------------------------ hierarchy
 
@@ -184,8 +183,6 @@ class _Mapper:
 
     def unmangle(self, label: str, suffixes: tuple[str, ...]) -> str:
         """Undo the suffix ``gen-typedb`` adds to a label that is a reserved word or collides with a type."""
-        if self.round_trip is False:
-            return label
         for suffix in suffixes:
             stem = label[: -len(suffix)]
             if label.endswith(suffix) and stem and (stem in TYPEDB_RESERVED or stem in self.defs):
@@ -208,7 +205,7 @@ class _Mapper:
             for label in self.by_depth("relation"):
                 t = self.defs[label]
                 sr = None
-                if self.round_trip is not False and label not in demoted:
+                if label not in demoted:
                     sr = self.as_root_slot_relation(t) or self.as_sub_slot_relation(t)
                 if sr:
                     self.slot_relations[label] = sr
@@ -333,11 +330,6 @@ class _Mapper:
 
     def build(self) -> None:
         self.classify_relations()
-        if self.round_trip is None:
-            self.round_trip = bool(self.slot_relations)
-        if not self.round_trip:
-            self.slot_relations, self.narrowings = {}, {}
-            self.relationship_classes = self.by_depth("relation")
         for label in self.defs:
             t = self.defs[label]
             if t.kind == "entity" or label in self.relationship_classes:
@@ -471,7 +463,6 @@ class _Mapper:
     def add_owns(self, t: TypeDef) -> None:
         cls = self.classes[t.label]
         inherited = set().union(*(self.owned(a) for a in self.ancestors(t.label))) if t.sup else set()
-        family = set().union(*(self.owned(d) for d in self.subtree(t.label)))
         has_identifier = False
         for o in t.owns:
             if o.attribute not in self.attr_slot_names:
@@ -481,10 +472,7 @@ class _Mapper:
             where = f"{t.label} owns {o.attribute}"
             self.warn_unmapped(ann, where)
             props = self.constraint_props(ann, o.attribute)
-            card = ann.card
-            if self.round_trip and card and card[1] is None and self.has_owned_subattribute(o.attribute, family):
-                card = (card[0], 1)  # gen-typedb opens the bound because TypeDB counts subtypes too
-            props.update(card_to_slot_properties(card))
+            props.update(card_to_slot_properties(ann.card))
             if ann.values is not None:
                 enum = self.new_enum(f"{t.label}_{slot_name}", ann.values, where)
                 if enum:
@@ -500,38 +488,13 @@ class _Mapper:
                 self.add_unique_key(cls, slot_name)
             if ann.unique:
                 self.add_unique_key(cls, slot_name)
-            self.attr_owns.append((t.label, o.attribute, props, ann.card))
+            self.attr_owns.append((t.label, o.attribute, props))
 
     def assign_attribute_owners(self) -> None:
-        """Decide which owned attributes are declared and which come from the slot's ``domain``."""
-        by_attr: dict[str, list[tuple[str, dict[str, Any]]]] = {}
-        for label, attr, props, _ in self.attr_owns:
-            by_attr.setdefault(attr, []).append((label, props))
-        descendants = {a: [d for d in by_attr if d != a and a in self.ancestors(d)] for a in by_attr}
-        subtrees: dict[str, set[str]] = {}
-        domain_mode: set[str] = set()
-        for label, attr, _, card in self.attr_owns if self.round_trip else []:
-            if (card and card[1] is None) or attr in domain_mode:
-                continue
-            tree = subtrees.setdefault(label, set(self.subtree(label)) | set(self.ancestors(label)))
-            for d in descendants[attr]:
-                if d in domain_mode or not any(owner in tree for owner, _ in by_attr[d]):
-                    continue
-                for candidate in sorted((d, attr), key=lambda a: len(by_attr[a])):
-                    if all(p == by_attr[candidate][0][1] for _, p in by_attr[candidate]):
-                        domain_mode.add(candidate)
-                        break
-                else:
-                    logger.warning("Cannot tell whether %s or %s is domain-owned on %s", attr, d, label)
-                if attr in domain_mode:
-                    break
-        for label, attr, props, _ in self.attr_owns:
+        for label, attr, props in self.attr_owns:
             slot_name = self.attr_slot_names[attr]
-            if attr in domain_mode:
-                self.domain_players.setdefault(slot_name, []).append((label, props))
-            else:
-                self.classes[label].slots.append(slot_name)
-                self.uses.setdefault(slot_name, []).append((label, props))
+            self.classes[label].slots.append(slot_name)
+            self.uses.setdefault(slot_name, []).append((label, props))
 
     def constraint_props(self, ann: Annotations, attribute: str) -> dict[str, Any]:
         props: dict[str, Any] = {}
@@ -542,9 +505,6 @@ class _Mapper:
             props["minimum_value"] = _bound(ann.range[0], value_type)
             props["maximum_value"] = _bound(ann.range[1], value_type)
         return props
-
-    def has_owned_subattribute(self, attribute: str, family: set[str]) -> bool:
-        return any(a != attribute and attribute in self.ancestors(a) for a in family)
 
     def add_unique_key(self, cls: ClassDefinition, slot_name: str) -> None:
         key_name = f"{cls.name}_{slot_name}_key"
@@ -628,7 +588,7 @@ class _Mapper:
             if r.specializes:
                 parent_slot = self.role_slot_for(t.label, r.specializes)
                 suffix = f"_{r.specializes}"
-                if self.round_trip and parent_slot and r.role.endswith(suffix) and r.role[: -len(suffix)]:
+                if parent_slot and r.role.endswith(suffix) and r.role[: -len(suffix)]:
                     hint = r.role[: -len(suffix)]
                     self.role_slot_names[(t.label, r.role)] = parent_slot
                     self.usage(cls, parent_slot)["range"] = self.resolve_range(
@@ -770,11 +730,9 @@ class _Mapper:
 class TypeDBImportEngine(ImportEngine):
     """Maps a TypeDB 3.x schema to a LinkML schema.
 
-    :ivar round_trip: undo ``gen-typedb`` conventions; ``None`` detects them
     :ivar container_class: name of a ``tree_root`` class to add, one slot per concrete class
     """
 
-    round_trip: Optional[bool] = None
     container_class: Optional[str] = None
 
     def convert(
@@ -818,7 +776,7 @@ class TypeDBImportEngine(ImportEngine):
         sb = SchemaBuilder(schema_name, id=model_uri or f"https://w3id.org/{schema_name}")
         sb.add_defaults()
         schema = sb.schema
-        mapper = _Mapper(tq, round_trip=self.round_trip)
+        mapper = _Mapper(tq)
         mapper.build()
         if mapper.types:
             sb.add_prefix("xsd", "http://www.w3.org/2001/XMLSchema#")

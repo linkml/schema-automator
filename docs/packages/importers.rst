@@ -143,24 +143,17 @@ Reading a live database needs the TypeDB driver, ``pip install 'schema-automator
 The password is best passed in the ``TYPEDB_PASSWORD`` environment variable. An
 ``https://`` address turns TLS on; ``--tls/--no-tls`` overrides that.
 
-Entities become classes and relations become classes with ``represents_relationship: true``,
-with one slot per role. Attributes become slots, and the value type becomes the range.
-``@card``, ``@key``, ``@unique``, ``@regex``, ``@range``, ``@values`` and ``@doc`` map to
-cardinality, ``identifier``, ``unique_keys``, ``pattern``, ``minimum_value`` /
-``maximum_value``, an enum and ``description``. A constraint that every owner of an
-attribute or role shares goes on the slot, and the rest go on each owner's
-``slot_usage``. When several unrelated types play a role, its range becomes a mixin
-that those types include. Structs become inlined classes.
-
-Round trips with gen-typedb
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-LinkML's ``gen-typedb`` writes a class-ranged slot as a binary relation, a range narrowed
-in ``slot_usage`` as a sub-relation, and suffixes labels that are TypeQL keywords or that
-collide (``type`` becomes ``type_attr``). The importer recognises these conventions and
-maps them back, so that ``gen-typedb`` run on the imported schema writes the TypeQL it
-started from. ``--round-trip`` forces this on and ``--no-round-trip`` turns it off; by
-default it is on when the schema contains the relations ``gen-typedb`` makes from slots.
+Entities map to classes, attributes map to slots and value types map to ranges. A relation
+with two ``@card(1)`` roles, one named after the relation, maps to a class-ranged slot; its
+sub-relations narrowing the other role map to ``slot_usage``. Other relations map to classes
+with ``represents_relationship: true`` and one slot per role. ``@card``, ``@key``,
+``@unique``, ``@regex``, ``@range``, ``@values`` and ``@doc`` map to cardinality,
+``identifier``, ``unique_keys``, ``pattern``, ``minimum_value`` / ``maximum_value``, an enum
+and ``description``. A constraint that every owner of an attribute or role shares goes on
+the slot, and the rest go on each owner's ``slot_usage``. When several unrelated types play
+a role, its range maps to a mixin that those types include. Structs map to inlined classes.
+These are the inverse of LinkML's ``gen-typedb``, so ``gen-typedb`` run on an imported
+schema writes the TypeQL it was imported from.
 
 ``--container-class`` adds a ``tree_root`` class with one slot per concrete class, which
 is the shape ``linkml-store`` exports a database in.
@@ -169,8 +162,8 @@ Limitations
 ^^^^^^^^^^^
 
 TypeDB functions (``fun``) have no LinkML equivalent and are skipped with a warning, as are
-``@distinct``, ``@cascade``, ``@independent`` and ``@subkey``. ``datetime-tz`` becomes
-``datetime``. A role specialised under a new name (``relates friend as related``) becomes
+``@distinct``, ``@cascade``, ``@independent`` and ``@subkey``. ``datetime-tz`` maps to
+``datetime``. A role specialised under a new name (``relates friend as related``) maps to
 a slot with ``is_a`` the role it specialises. ``@values`` with non-string values is skipped.
 
 Importing from caDSR

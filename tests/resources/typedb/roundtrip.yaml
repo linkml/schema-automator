@@ -3,7 +3,7 @@ name: typedb_roundtrip
 description: >-
   Exercises each gen-typedb convention the TypeDB importer maps back: slot relations and their
   sub-slots, range narrowing, mixin ranges, domain-played and domain-owned slots, reserved
-  labels, enums, relationship classes with specialised roles, and widened cardinalities.
+  labels, enums, and relationship classes with specialised roles.
 prefixes:
   linkml: https://w3id.org/linkml/
   ex: https://w3id.org/schema-automator/typedb-roundtrip/
