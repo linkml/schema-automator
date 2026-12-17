@@ -72,6 +72,7 @@ mariadb = ["mariadb >= 1.1.11, < 2"]
 postgres = ["psycopg2-binary >= 2.9.2, < 3"]
 duckdb = ["duckdb >= 0.10.1, < 2"]
 llm = ["llm >= 0.21, < 1"]
+typedb = ["typedb-driver >= 3.0.0, < 4"]
 
 [dependency-groups]
 dev = [
@@ -110,6 +111,9 @@ skip = '.git,*.lock,resources'
 check-hidden = true
 ignore-regex = '\bOGER\b'
 ignore-words-list = 'sie,assertIn,ehr'
+
+[tool.deptry.package_module_name_map]
+typedb-driver = "typedb"
 
 [tool.deptry.per_rule_ignores]
 DEP002 = ["psycopg2-binary", "duckdb", "mariadb", "Sphinx", "sphinx-pdj-theme", "sphinx-click", "sphinxcontrib-mermaid", "myst-parser", "setuptools"]
