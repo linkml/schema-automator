@@ -4163,7 +4163,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0.36,<3" },
     { name = "strsimpy", specifier = ">=0.2.1" },
     { name = "tomlkit", specifier = ">=0.11.4" },
-    { name = "typedb-driver", marker = "extra == 'typedb'", specifier = ">=3.0.0,<4" },
+    { name = "typedb-driver", marker = "extra == 'typedb'", specifier = ">=3.14.0,<4.0" },
 ]
 provides-extras = ["docs", "duckdb", "llm", "mariadb", "postgres", "typedb"]
 

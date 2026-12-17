@@ -72,7 +72,7 @@ mariadb = ["mariadb >= 1.1.11, < 2"]
 postgres = ["psycopg2-binary >= 2.9.2, < 3"]
 duckdb = ["duckdb >= 0.10.1, < 2"]
 llm = ["llm >= 0.21, < 1"]
-typedb = ["typedb-driver >= 3.0.0, < 4"]
+typedb = ["typedb-driver>=3.14.0,<4.0"]
 
 [dependency-groups]
 dev = [
