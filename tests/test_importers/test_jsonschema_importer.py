@@ -80,6 +80,30 @@ def test_string_pattern(js_obj, expected):
     assert expected == slot.pattern
 
 
+@pytest.mark.parametrize('js_obj,expected_range,expected_multivalued', [
+    pytest.param({'type': 'string'}, 'string', None, id='string'),
+    pytest.param({'type': 'string', 'format': 'uri-reference'}, 'string', None, id='string_with_format'),
+    pytest.param({'type': 'string', 'enum': ['a', 'b']}, 'test_slot_options', None, id='string_enum'),
+    pytest.param({'type': ['string', 'null']}, 'string', None, id='nullable_string'),
+    pytest.param({'type': ['null', 'integer']}, 'integer', None, id='nullable_integer'),
+    pytest.param({'type': 'array', 'items': {'type': 'string'}}, 'string', True, id='array_of_strings'),
+    pytest.param({'type': ['array', 'null'], 'items': {'type': ['number', 'null']}}, 'float', True,
+                 id='nullable_array_of_nullable_numbers'),
+    # more than one non-null type has no single linkml range
+    pytest.param({'type': ['string', 'integer']}, None, None, id='several_types'),
+])
+def test_type_to_range(js_obj, expected_range, expected_multivalued):
+    """A jsonschema `type` becomes the slot range, including `string` and nullable types.
+
+    See https://github.com/linkml/schema-automator/issues/135
+    """
+    ie = JsonSchemaImportEngine()
+    ie.schema = SchemaDefinition(id='https://example.org/test', name='test')
+    slot = ie.translate_property(js_obj, 'test_slot')
+    assert expected_range == slot.range
+    assert expected_multivalued == slot.multivalued
+
+
 class TestJsonSchemaImporter(unittest.TestCase):
     """JSONSchema """
 
