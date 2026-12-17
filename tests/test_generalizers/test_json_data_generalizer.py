@@ -93,5 +93,27 @@ class TestJsonDataGeneralizer(unittest.TestCase):
         self.assertEqual("Prefixmap", schema.slots["prefixmap"].range)
         self.assertTrue(schema.classes["Container"].tree_root)
 
+    def test_nested_lists(self):
+        """
+        Ensures that lists of lists are generalized as multivalued slots
+        over the inner values, instead of failing with an unhashable list.
 
-
+        See https://github.com/linkml/schema-automator/issues/85
+        """
+        data = {
+            "works": [
+                {"title": "a", "date-parts": [[2011, 9, 29]]},
+                {"title": "b", "date-parts": [[2012, 1, 2], [2013]]},
+            ],
+            "authors": [[{"name": "x"}], [{"name": "y"}]],
+        }
+        ie = JsonDataGeneralizer()
+        schema = ie.convert(data)
+        date_parts = schema.slots["date-parts"]
+        self.assertEqual("integer", date_parts.range)
+        self.assertTrue(date_parts.multivalued)
+        self.assertEqual("7", date_parts.annotations["num_distinct_values"].value)
+        authors = schema.slots["authors"]
+        self.assertEqual("Authors", authors.range)
+        self.assertTrue(authors.multivalued)
+        self.assertCountEqual(["name"], schema.classes["Authors"].slots)
