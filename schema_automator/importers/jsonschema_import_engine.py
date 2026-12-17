@@ -248,6 +248,11 @@ class JsonSchemaImportEngine(ImportEngine):
             name = f'_{name}'
         s = SlotDefinition(name)
         t = obj.get('type', None)
+        if isinstance(t, list):
+            # A list of types such as ["string", "null"]: "null" only makes the value optional
+            non_null_types = [x for x in t if x != 'null']
+            if len(non_null_types) == 1:
+                t = non_null_types[0]
         s.description = obj.get('description', None)
         if s.description is not None:
             s.description = s.description.strip()
@@ -272,6 +277,7 @@ class JsonSchemaImportEngine(ImportEngine):
             s.range = 'integer'
             self.translate_numeric_constraints(obj, s)
         elif t == 'string':
+            s.range = 'string'
             s.pattern = obj.get('pattern', None)
             if 'enum' in obj:
                 pvs = obj['enum']
