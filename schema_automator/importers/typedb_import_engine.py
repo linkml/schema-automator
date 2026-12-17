@@ -751,7 +751,7 @@ class TypeDBImportEngine(ImportEngine):
     def convert_database(
         self, connection_string: str, name: Optional[str] = None, model_uri: Optional[str] = None, **kwargs
     ) -> SchemaDefinition:
-        """Convert the schema of the database a connection string names, as in ``typedb://u:p@https://host:1729/db``."""
+        """Convert the schema of the database a connection string names, as in ``typedb://u:p@http://localhost:1729/db``."""
         database = database_name(parse_connection_string(connection_string))
         return self.convert_text(fetch_database_schema(connection_string), name=name or database, model_uri=model_uri)
 

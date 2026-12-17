@@ -300,7 +300,8 @@ def import_typedb(input, output, schema_name, schema_id, container_class):
     Imports a TypeDB 3.x schema, from a TypeQL file or a live database
 
     INPUT is a .tql file of define queries, or a TypeDB connection string naming a database,
-    as TypeDB Studio writes it: typedb://USER:PASSWORD@https://HOST:PORT/DATABASE
+    as TypeDB Studio writes it: typedb://USER:PASSWORD@http://HOST:PORT/DATABASE, with
+    https:// instead for a server with TLS
 
     See :ref:`importers` for more on the importers framework
     """
