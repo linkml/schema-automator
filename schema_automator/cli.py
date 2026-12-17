@@ -290,33 +290,23 @@ def import_sql(db, output, **args):
 
 
 @main.command()
-@click.argument('input', required=False)
+@click.argument('input')
 @output_option
 @click.option('--schema-name', '-n', help='Schema name; defaults to the file stem or database name')
 @schema_id_option
-@click.option('--database', '-d', help='Read the schema of this live TypeDB database instead of a file')
-@click.option('--address', default='127.0.0.1:1729', show_default=True, help='TypeDB server address')
-@click.option('--username', default='admin', show_default=True, envvar='TYPEDB_USERNAME', help='TypeDB username')
-@click.option('--password', default='password', envvar='TYPEDB_PASSWORD',
-              help='TypeDB password; prefer the TYPEDB_PASSWORD environment variable')
-@click.option('--tls/--no-tls', default=None, help='Connect with TLS; on by default for https:// addresses')
 @click.option('--container-class', help='Add a tree_root class of this name with a slot per concrete class')
-def import_typedb(input, output, schema_name, schema_id, database, address, username, password, tls,
-                  container_class):
+def import_typedb(input, output, schema_name, schema_id, container_class):
     """
     Imports a TypeDB 3.x schema, from a TypeQL file or a live database
 
-    INPUT is a .tql file of define queries. Give --database instead to read the schema of a
-    live database.
+    INPUT is a .tql file of define queries, or a TypeDB connection string naming a database,
+    as TypeDB Studio writes it: typedb://USER:PASSWORD@https://HOST:PORT/DATABASE
 
     See :ref:`importers` for more on the importers framework
     """
-    if bool(input) == bool(database):
-        raise click.UsageError('Give either INPUT or --database')
     ie = TypeDBImportEngine(container_class=container_class)
-    if database:
-        schema = ie.convert_database(database, address=address, username=username, password=password, tls=tls,
-                                     name=schema_name, model_uri=schema_id)
+    if input.startswith('typedb://'):
+        schema = ie.convert_database(input, name=schema_name, model_uri=schema_id)
     else:
         schema = ie.convert(input, name=schema_name, model_uri=schema_id)
     write_schema(schema, output)

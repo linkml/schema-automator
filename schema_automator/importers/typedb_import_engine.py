@@ -20,6 +20,7 @@ from linkml_runtime.utils.formatutils import camelcase, underscore
 from linkml_runtime.utils.schema_builder import SchemaBuilder
 
 from schema_automator.importers.import_engine import ImportEngine
+from schema_automator.importers.typedb.connection_string import ConnectionString, parse_connection_string
 from schema_automator.importers.typedb.naming import TYPEDB_RESERVED
 from schema_automator.importers.typedb.typeql_schema import (
     Annotations,
@@ -748,22 +749,11 @@ class TypeDBImportEngine(ImportEngine):
         return self.convert_text(path.read_text(), name=name or path.stem, model_uri=model_uri)
 
     def convert_database(
-        self,
-        database: str,
-        address: str = "127.0.0.1:1729",
-        username: str = "admin",
-        password: str = "password",
-        tls: Optional[bool] = None,
-        name: Optional[str] = None,
-        model_uri: Optional[str] = None,
-        **kwargs,
+        self, connection_string: str, name: Optional[str] = None, model_uri: Optional[str] = None, **kwargs
     ) -> SchemaDefinition:
-        """Convert a live database's schema; an ``https://`` address turns TLS on."""
-        return self.convert_text(
-            fetch_database_schema(database, address, username, password, tls),
-            name=name or database,
-            model_uri=model_uri,
-        )
+        """Convert the schema of the database a connection string names, as in ``typedb://u:p@https://host:1729/db``."""
+        database = database_name(parse_connection_string(connection_string))
+        return self.convert_text(fetch_database_schema(connection_string), name=name or database, model_uri=model_uri)
 
     def convert_text(self, text: str, name: str = "typedb_schema", model_uri: Optional[str] = None) -> SchemaDefinition:
         """Convert TypeQL ``define`` text to a LinkML schema."""
@@ -800,26 +790,31 @@ class TypeDBImportEngine(ImportEngine):
         return container
 
 
-def fetch_database_schema(
-    database: str,
-    address: str = "127.0.0.1:1729",
-    username: str = "admin",
-    password: str = "password",
-    tls: Optional[bool] = None,
-) -> str:
-    """Return the TypeQL ``define`` text of a live database's schema."""
+def database_name(connection: ConnectionString) -> str:
+    """Return the database a connection string names, or fail if it names none."""
+    if not connection.database:
+        raise ValueError("The connection string names no database; add /<database> after the address")
+    return connection.database
+
+
+def open_driver(connection: ConnectionString):
+    """Return a TypeDB driver connected as a parsed connection string says."""
     try:
         from typedb.driver import Credentials, DriverOptions, DriverTlsConfig, TypeDB
     except ImportError as e:
         raise ImportError(
             "Reading a live TypeDB database needs the TypeDB driver: pip install 'schema-automator[typedb]'"
         ) from e
-    for scheme, scheme_tls in (("https://", True), ("http://", False)):
-        if address.startswith(scheme):
-            address = address[len(scheme) :]
-            tls = scheme_tls if tls is None else tls
-    tls_config = DriverTlsConfig.enabled_with_native_root_ca() if tls else DriverTlsConfig.disabled()
-    driver = TypeDB.driver(address, Credentials(username, password), DriverOptions(tls_config))
+    tls = DriverTlsConfig.enabled_with_native_root_ca() if connection.tls else DriverTlsConfig.disabled()
+    credentials = Credentials(connection.username, connection.password)
+    return TypeDB.driver(connection.driver_addresses, credentials, DriverOptions(tls))
+
+
+def fetch_database_schema(connection_string: str) -> str:
+    """Return the TypeQL ``define`` text of the database a connection string names."""
+    connection = parse_connection_string(connection_string)
+    database = database_name(connection)
+    driver = open_driver(connection)
     try:
         return driver.databases.get(database).schema()
     finally:

@@ -1,5 +1,6 @@
 """Tests for the TypeDB importer."""
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -10,6 +11,11 @@ from linkml_runtime import SchemaView
 from linkml_runtime.dumpers import yaml_dumper
 
 from schema_automator.cli import main
+from schema_automator.importers.typedb.connection_string import (
+    DEFAULT_PORT,
+    ConnectionStringError,
+    parse_connection_string,
+)
 from schema_automator.importers.typedb.typeql_schema import TypeQLParseError, parse_typeql_schema
 from schema_automator.importers.typedb_import_engine import TypeDBImportEngine, card_to_slot_properties
 from tests import INPUT_DIR
@@ -303,43 +309,32 @@ def test_cli_imports_a_file(tmp_path):
     assert SchemaView(str(out)).schema.name == "library"
 
 
-def test_cli_needs_exactly_one_source():
-    result = CliRunner().invoke(main, ["import-typedb"])
+def test_cli_rejects_a_malformed_connection_string():
+    result = CliRunner().invoke(main, ["import-typedb", "typedb://admin:password@localhost:1729/db"])
     assert result.exit_code != 0
-    assert "Give either INPUT or --database" in result.output
+    assert "http:// or https://" in str(result.exception)
 
 
 # ---------------------------------------------------------------------------- live server
 
-LIVE_ADDRESS = os.environ.get("TYPEDB_TEST_ADDRESS")
+LIVE_CONNECTION = os.environ.get("TYPEDB_TEST_CONNECTION")
 
 
-@pytest.mark.skipif(
-    not LIVE_ADDRESS, reason="set TYPEDB_TEST_ADDRESS (and TYPEDB_TEST_PASSWORD) to run against a server"
-)
+@pytest.mark.skipif(not LIVE_CONNECTION, reason="set TYPEDB_TEST_CONNECTION to a connection string to run")
 def test_imports_a_live_database():
     driver_module = pytest.importorskip("typedb.driver")
-    from schema_automator.importers.typedb_import_engine import fetch_database_schema
+    from schema_automator.importers.typedb_import_engine import fetch_database_schema, open_driver
 
-    username = os.environ.get("TYPEDB_TEST_USERNAME", "admin")
-    password = os.environ.get("TYPEDB_TEST_PASSWORD", "password")
-    address = LIVE_ADDRESS
-    tls = address.startswith("https://")
-    host = address.removeprefix("https://").removeprefix("http://")
-    tls_config = (
-        driver_module.DriverTlsConfig.enabled_with_native_root_ca() if tls else driver_module.DriverTlsConfig.disabled()
-    )
-    driver = driver_module.TypeDB.driver(
-        host, driver_module.Credentials(username, password), driver_module.DriverOptions(tls_config)
-    )
     name = f"schemauto-typedb-test-{uuid.uuid4().hex[:8]}"
+    connection_string = f"{LIVE_CONNECTION.split('?')[0].rstrip('/')}/{name}"
+    driver = open_driver(parse_connection_string(connection_string))
     try:
         driver.databases.create(name)
         with driver.transaction(name, driver_module.TransactionType.SCHEMA) as tx:
             tx.query(LIBRARY_TQL.read_text()).resolve()
             tx.commit()
-        server_form = fetch_database_schema(name, address, username, password)
-        schema = TypeDBImportEngine().convert_database(name, address, username, password)
+        server_form = fetch_database_schema(connection_string)
+        schema = TypeDBImportEngine().convert_database(connection_string)
         assert schema.name == name.replace("-", "_")
         assert schema_differences(LIBRARY_TQL.read_text(), server_form) == []
         assert "book" in schema.classes
@@ -347,3 +342,44 @@ def test_imports_a_live_database():
         if driver.databases.contains(name):
             driver.databases.get(name).delete()
         driver.close()
+
+
+# ---------------------------------------------------------------------------- connection strings
+
+CONNECTION_STRING_VECTORS = TYPEDB_DIR / "connection-string-vectors.json"
+
+
+@pytest.mark.parametrize(
+    "vector", json.loads(CONNECTION_STRING_VECTORS.read_text())["vectors"], ids=lambda v: v["name"]
+)
+def test_connection_string_conformance(vector):
+    """Parse as typedb-driver does; the vectors are copied from its tool/test."""
+    expect = vector.get("expect")
+    if expect is None:
+        with pytest.raises(ConnectionStringError):
+            parse_connection_string(vector["connection_string"])
+        return
+    parsed = parse_connection_string(vector["connection_string"])
+    port = str(DEFAULT_PORT)
+    if "direct" in expect:
+        addresses = [a.replace("{port}", port) for a in expect["direct"]]
+    else:
+        addresses = {k.replace("{port}", port): v.replace("{port}", port) for k, v in expect["translated"].items()}
+    assert (parsed.username, parsed.password, parsed.tls, parsed.addresses) == (
+        expect["username"],
+        expect["password"],
+        expect["tls"],
+        addresses,
+    )
+
+
+def test_connection_string_names_the_database():
+    parsed = parse_connection_string("typedb://admin:pw@https://x.cluster.typedb.com:80/library?name=dev")
+    assert (parsed.database, parsed.name) == ("library", "dev")
+
+
+def test_connection_string_without_a_database_is_refused():
+    from schema_automator.importers.typedb_import_engine import fetch_database_schema
+
+    with pytest.raises(ValueError, match="names no database"):
+        fetch_database_schema("typedb://admin:pw@https://x.cluster.typedb.com:80/?name=dev")
