@@ -155,10 +155,7 @@ class OwlImportEngine(ImportEngine):
                         p = self.iri_to_name(x.dataPropertyExpression)
                         #if p not in slot_usage_map[child]:
                         #    slot_usage_map[child][p] = {}
-                        lit = x.literal.v
-                        if isinstance(lit, TypedLiteral):
-                            lit = lit.literal
-                        set_slot_usage(p, 'equals_string', str(lit))
+                        set_slot_usage(p, 'equals_string', literal_lexical_form(x.literal))
                         #slot_usage_map[child][p]['equals_string'] = str(lit)
                     elif isinstance(a.superClassExpression, ObjectHasValue):
                         x = a.superClassExpression
@@ -277,7 +274,10 @@ class OwlImportEngine(ImportEngine):
                         logging.info(f'Ignoring anonymous individuals: {sub} {strp} {val}')
                         continue
                     elif isinstance(val, Literal):
-                        val = str(val.v)
+                        val = literal_lexical_form(val)
+                        if val == '':
+                            logging.info(f'Ignoring empty literal: {sub} {strp}')
+                            continue
                     elif isinstance(val, IRI):
                         val = val.v
                     else:
@@ -374,6 +374,30 @@ class OwlImportEngine(ImportEngine):
             if sep in v:
                 return v.split(sep)[-1]
         return v
+
+
+def literal_lexical_form(literal: Literal) -> str:
+    """
+    Returns the text of an OWL literal, without its language tag or datatype
+
+    funowl renders a literal with its language tag or datatype attached
+    (``Activity@en``, ``5^^xsd:integer``). LinkML metadata such as comments and
+    descriptions is plain text, so only the lexical form is kept.
+
+    >>> literal_lexical_form(Literal(StringLiteralWithLanguage("Activity", "en")))
+    'Activity'
+    >>> literal_lexical_form(Literal(TypedLiteral("5", "xsd:integer")))
+    '5'
+    >>> literal_lexical_form(Literal("plain text"))
+    'plain text'
+
+    :param literal: a funowl literal
+    :return: the lexical form of the literal
+    """
+    v = literal.v
+    if isinstance(v, (StringLiteralWithLanguage, TypedLiteral)):
+        v = v.literal
+    return str(v)
 
 
 @click.command()
